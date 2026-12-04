@@ -56,6 +56,7 @@ const SHOTS = [
 // Streamed from the official channel's own player; nothing is copied into this page.
 const SETS = [
   { v: 'gfF8jzBVWvM', name: 'Alexandra Palace, London' },
+  { v: 'o_N5JQYHJXk', name: 'Green Room Set, Rome' },
   { v: 'mDtud5fLgFQ', name: 'Mexico City mixtape' },
   { v: '0sZF6YzhrRU', name: 'under the fabric' },
   { v: 'GiXKukOtmeE', name: 'USB002: every show' },
@@ -80,6 +81,7 @@ function show(i) {
   [...$('bar').children].forEach((b, k) => b.classList.toggle('on', k === i));
   $('where').textContent = SHOTS[i].name;
 }
+{ const b = document.createElement('button'); b.textContent = 'Walk around ↗'; b.onclick = () => location.href = 'world.html'; $('bar').appendChild(b); }
 show(0);
 addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') show((cur + 1) % SHOTS.length);
