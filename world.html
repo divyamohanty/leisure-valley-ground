@@ -169,6 +169,14 @@ fetch('scene.json').then(r => r.json()).then(sc => {
       const nm = o.name + '|' + (o.parent ? o.parent.name : '');
       if (/performer/.test(nm)) { box.setFromObject(o); band.push({ x: (box.min.x + box.max.x) / 2, y: box.min.y, z: (box.min.z + box.max.z) / 2 }); o.visible = false; return; }
       if (/^keys/.test(o.name)) keys = box.setFromObject(o).getCenter(new THREE.Vector3());
+      if (/^backdrop/.test(o.name)) {                      // the tour poster, tiled across the screen
+        const b = new THREE.Box3().setFromObject(o), H = (b.max.y - b.min.y) * 0.97, W = H * 399 / 501;
+        const n = Math.max(1, Math.floor((b.max.x - b.min.x) / W)), t = tl.load('poster.jpg'); t.encoding = THREE.sRGBEncoding;
+        for (let i = 0; i < n; i++) {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t }));
+          m.position.set((b.min.x + b.max.x) / 2 + (i - (n - 1) / 2) * W, (b.min.y + b.max.y) / 2, b.max.z + 0.06); scene.add(m);
+        }
+      }
       o.material = venueMat(o.material.name);
     });
     scene.add(g.scene);
@@ -180,7 +188,9 @@ fetch('scene.json').then(r => r.json()).then(sc => {
     const fr = spots.shift() || { x: 0, y: S.deck_h, z: -S.y };
     fredAt.set(fr.x, fr.y, fr.z);
     sprites('fred.png', 1, [{ x: fr.x, y: fr.y, z: fr.z, w: 1.2, h: 2.25, face: Math.PI, spr: 0, energy: 0.07 }]);
-    sprites('crowd.png', N, spots.map((s, i) => ({ x: s.x, y: s.y, z: s.z, w: 1.07, h: 2.0, face: Math.PI, spr: (i * 5 + 3) % N, energy: 0.05 })));
+    // the touring band, each at their instrument: [sprite, metres to his right, metres upstage]
+    const BAND = [[0, -5.5, 4.6], [1, -9.5, 1.2], [2, 5.5, 4.2], [3, -1.5, 6.2], [4, 9.5, 1.4], [5, -4.6, -0.6]];
+    sprites('band.png', 6, BAND.map(([spr, dx, up]) => ({ x: fr.x + dx, y: fr.y, z: fr.z - up, w: 1.87, h: 2.0, face: Math.PI, spr, energy: spr === 0 ? 0 : 0.035 })));
     views(); requestAnimationFrame(frame);
   });
 });
