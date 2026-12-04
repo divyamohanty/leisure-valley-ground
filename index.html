@@ -2,28 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leisure Valley Ground — for everyone who didn't get a ticket</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Leisure Valley Ground — walk around</title>
+<meta property="og:title" content="Leisure Valley Ground: for everyone who didn't get a ticket">
+<meta property="og:description" content="Walk around the sold-out show: artist's view, front rail, drone. A fan-made 3D world.">
+<meta property="og:image" content="https://divyamohanty.github.io/leisure-valley-ground/stage.jpg">
+<meta property="og:url" content="https://divyamohanty.github.io/leisure-valley-ground/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #F3EAD8;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.045em; }
-  .shot { position: fixed; inset: 0; opacity: 0; transition: opacity .5s; background: #000 center/cover no-repeat; }
-  .shot.on { opacity: 1; }
-  .shot.still { animation: drift 14s ease-in-out infinite alternate, bounce .4615s ease-out infinite; }
-  .shot video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  @keyframes drift { from { background-size: 104%; } to { background-size: 112%; } }
-  @keyframes bounce { 0% { transform: translateY(5px) scale(1.012); filter: brightness(1.12); } 100% { transform: none; filter: none; } }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; image-rendering: pixelated; }
   #title { position: fixed; top: 18px; left: 22px; text-shadow: 0 1px 8px #000; pointer-events: none; }
   #title b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -0.06em; color: #f4f4f4; }
   #title span { font-size: 14px; color: #d8d8d8; }
-  #bar { position: fixed; bottom: 18px; left: 22px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #help { position: fixed; top: 20px; right: 22px; font-size: 12.5px; color: #cfc7b6; text-shadow: 0 1px 6px #000; pointer-events: none; }
+  #bar { position: fixed; bottom: 18px; left: 22px; display: flex; gap: 6px; flex-wrap: wrap; max-width: 60vw; }
   button { font: inherit; font-size: 13px; color: #F3EAD8; background: rgba(12,12,12,.66); cursor: pointer;
     border: 1px solid rgba(243,234,216,.3); border-radius: 999px; padding: 8px 14px; }
   button.on { background: #F3EAD8; color: #0b0b0b; }
   #music { position: fixed; right: 18px; bottom: 18px; width: 300px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #pill { display: flex; gap: 6px; align-items: center; }
   #now { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* the player keeps running out of sight; only the sound is wanted */
   #frame { position: fixed; left: 0; top: 0; width: 320px; height: 180px; opacity: 0; pointer-events: none; z-index: -1; }
   #frame.spotify { position: static; width: 300px; height: 80px; opacity: 1; pointer-events: auto; border-radius: 12px; overflow: hidden; }
   #frame.show { position: static; width: 300px; height: 169px; opacity: 1; pointer-events: auto; z-index: auto; border-radius: 12px; overflow: hidden; }
@@ -34,47 +34,234 @@
   #gate { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: center; text-align: center; }
   #gate h1 { font-weight: 700; font-size: clamp(44px, 7.5vw, 104px); line-height: .95; letter-spacing: -0.065em; margin: 0 0 14px; color: #f4f4f4; }
   #gate p { color: #f4f4f4; margin: 0 0 30px; font-size: clamp(18px, 2.3vw, 30px); letter-spacing: -0.05em; }
+  #gate small { display: block; margin-top: 26px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: #a9a9a9; }
   #gate button { font-size: 18px; font-weight: 700; padding: 13px 30px; background: #f4f4f4; color: #0b0b0b; border: 0; }
+  #err { position: fixed; left: 12px; bottom: 70px; color: #ff6b6b; font: 12px Menlo, monospace; white-space: pre-wrap; }
 </style>
 </head>
 <body>
-<div id="shots"></div>
+<canvas id="c"></canvas>
 <div id="title"><b>Leisure Valley Ground</b><span id="where"></span></div>
+<div id="help">drag to look around · W A S D to walk · shift to run · scroll to zoom</div>
 <div id="bar"></div>
 <div id="music">
   <div id="sets"></div>
   <div id="frame"><div id="yt"></div></div>
   <div id="pill"><button id="now"></button><button id="skip" title="next">⏭</button><button id="mute" title="sound on/off">🔊</button></div>
 </div>
-<div id="gate"><div><h1>Leisure Valley Ground</h1><p>for everyone who didn't get a ticket</p><button id="go">step inside</button></div></div>
+<div id="gate"><div><h1>Leisure Valley Ground</h1><p>for everyone who didn't get a ticket</p><button id="go">step inside</button><small>fan-made · not affiliated with Fred again.. or the tour</small></div></div>
+<div id="err"></div>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
 <script>
-// Standing spots. A clip (<id>.mp4) plays if it exists; otherwise the still moves gently on its own.
-const SHOTS = [
-  { id: 'stage', name: 'On stage' },
-  { id: 'rail',  name: 'Front rail' },
-  { id: 'close', name: 'Close up' },
-];
+window.onerror = (m, s, l) => { document.getElementById('err').textContent += m + ' (line ' + l + ')\n'; };
 const $ = id => document.getElementById(id);
-SHOTS.forEach((s, i) => {
-  const d = document.createElement('div'); d.className = 'shot still'; d.style.backgroundImage = `url(${s.id}.jpg)`;
-  const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'auto';
-  v.oncanplay = () => { d.classList.remove('still'); d.appendChild(v); if (i === cur) v.play(); };
-  v.src = s.id + '.mp4'; s.el = d; s.video = v; $('shots').appendChild(d);
-  const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => show(i); $('bar').appendChild(b);
-});
-let cur = 0;
-function show(i) {
-  cur = i;
-  SHOTS.forEach((s, k) => { s.el.classList.toggle('on', k === i); k === i ? s.video.play().catch(() => {}) : s.video.pause(); });
-  [...$('bar').children].forEach((b, k) => b.classList.toggle('on', k === i));
-  $('where').textContent = SHOTS[i].name;
+const BEAT = 60 / 130;
+const P = (x, y, z) => new THREE.Vector3(x, z, -y);            // layout (z-up, stage at +y) -> three (y-up, stage at -z)
+
+const cv = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
+renderer.outputEncoding = THREE.sRGBEncoding;
+const FOG = 0x1c1d21;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(FOG);
+scene.fog = new THREE.FogExp2(FOG, 0.0125);
+const cam = new THREE.PerspectiveCamera(70, 1, 0.1, 700);
+cam.rotation.order = 'YXZ';
+const uT = { value: 0 }, uHit = { value: 0 }, uWash = { value: new THREE.Color(1, .7, .4) };
+const PAL = [0xffb060, 0xff3d6a, 0x4f7dff, 0xfff0dd, 0x9b5cff];
+
+// ---------------------------------------------------------------- people: camera-facing sprites, front or back as seen
+const VS = `
+attribute vec3 iPos; attribute vec4 iPh; attribute vec3 iSz;
+uniform float uT, uCols; varying vec2 vUv; varying float vFog, vNear;
+void main(){
+  vec2 d = normalize(cameraPosition.xz - iPos.xz + vec2(1e-4));
+  vec3 right = vec3(d.y, 0., -d.x);
+  float bt = uT * 6.2831853 + iPh.x;
+  float j = max(0., sin(bt * (iPh.z > 0.72 ? 0.5 : 1.0)));
+  float sway = sin(bt * 0.5 + iPh.z * 6.) * 0.06 * position.y;
+  vec3 p = iPos + right * (position.x * iSz.x + sway * iSz.y) + vec3(0., position.y * iSz.y + j * j * iPh.y, 0.);
+  vec2 f = vec2(sin(iSz.z), -cos(iSz.z));                      // which way this person faces
+  float front = step(0., dot(d, f));
+  vUv = vec2((iPh.w + mix(0.01, 0.99, uv.x)) / uCols, (front + mix(0.004, 0.996, uv.y)) * 0.5);
+  vec4 mv = viewMatrix * vec4(p, 1.);
+  vFog = 1. - exp(-pow(length(mv.xyz) * 0.0125, 2.));
+  vNear = smoothstep(75., 4., distance(iPos.xz, vec2(0., -48.)));
+  gl_Position = projectionMatrix * mv;
+}`;
+const FS = `
+uniform sampler2D map; uniform vec3 uFog, uWash; uniform float uHit;
+varying vec2 vUv; varying float vFog, vNear;
+void main(){
+  vec4 t = texture2D(map, vUv);
+  if (t.a < 0.5) discard;
+  vec3 c = t.rgb * (0.80 + uWash * vNear * (0.25 + 0.75 * uHit));
+  gl_FragColor = vec4(mix(c, uFog, vFog), 1.);
+}`;
+const tl = new THREE.TextureLoader();
+function tex(url) { const t = tl.load(url); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }
+function sprites(url, cols, list) {     // list: {x, y, z, w, h, face, spr, energy}
+  const q = new THREE.PlaneGeometry(1, 1); q.translate(0, 0.5, 0);
+  const g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.attributes.position = q.attributes.position; g.attributes.uv = q.attributes.uv;
+  const n = list.length, a = new Float32Array(n * 3), b = new Float32Array(n * 4), c = new Float32Array(n * 3);
+  list.forEach((s, i) => {
+    a.set([s.x, s.y, s.z], i * 3);
+    b.set([Math.random() * 1.1 - 0.55, s.energy, Math.random(), s.spr], i * 4);
+    c.set([s.w, s.h, s.face], i * 3);
+  });
+  g.setAttribute('iPos', new THREE.InstancedBufferAttribute(a, 3));
+  g.setAttribute('iPh', new THREE.InstancedBufferAttribute(b, 4));
+  g.setAttribute('iSz', new THREE.InstancedBufferAttribute(c, 3));
+  g.instanceCount = n;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide,
+    uniforms: { map: { value: tex(url) }, uT, uHit, uWash, uCols: { value: cols },
+                uFog: { value: new THREE.Color(FOG).convertLinearToSRGB() } } }));
+  m.frustumCulled = false; scene.add(m); return m;
 }
-{ const b = document.createElement('button'); b.textContent = 'Walk around ↗'; b.onclick = () => location.href = 'world.html'; $('bar').appendChild(b); }
-show(0);
-addEventListener('keydown', e => {
-  if (e.key === 'ArrowRight') show((cur + 1) % SHOTS.length);
-  if (e.key === 'ArrowLeft') show((cur + SHOTS.length - 1) % SHOTS.length);
+
+// ---------------------------------------------------------------- light
+let SC, S, front, wash, deckGlow, podGlows, beams = [], fredAt = new THREE.Vector3(0, 2.2, -54);
+function lights() {
+  scene.add(new THREE.AmbientLight(0x50535c, 1.0));
+  scene.add(new THREE.HemisphereLight(0x5a5c66, 0x2a241c, 0.6));
+  wash = [-16, 0, 16].map((x, i) => { const l = new THREE.PointLight(PAL[i], 1.6, 170, 1.4); l.position.copy(P(x, front - 3, S.roof_h - 1)); scene.add(l); return l; });
+  deckGlow = new THREE.PointLight(0xffb070, 1.2, 60, 1.5); deckGlow.position.copy(P(0, S.y - 2, S.deck_h + 6)); scene.add(deckGlow);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); const GT = new THREE.CanvasTexture(c);
+  const glow = (pos, color, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GT, color, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
+    s.position.copy(pos); s.scale.setScalar(size); scene.add(s); return s; };
+  SC.masts.forEach(([x, y]) => { glow(P(x, y, 22.3), 0xdde8ff, 60); const l = new THREE.PointLight(0xcfe0ff, 0.55, 120, 1.3); l.position.copy(P(x, y, 21)); scene.add(l); });
+  podGlows = [[-9, 9.5], [-4, 11], [1, 9], [6, 10.5], [10, 9.6]].map(([x, z], i) => glow(P(x, S.y - 1 + (i % 2) * 2.5, z - 0.4), 0xffb46a, 13));
+  const beamGeo = new THREE.ConeGeometry(4.2, 95, 20, 1, true); beamGeo.translate(0, -47.5, 0);
+  for (let i = 0; i < 14; i++) {
+    const mat = new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(PAL[i % PAL.length]) }, amp: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 col; uniform float amp; varying vec2 vUv; void main(){ gl_FragColor = vec4(col, 0.09 * pow(vUv.y, 1.6) * amp); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(beamGeo, mat);
+    m.position.copy(P(-S.opening / 2 + 1 + i * (S.opening - 2) / 13, front - 0.8, S.roof_h - 0.4));
+    m.rotation.order = 'ZXY'; scene.add(m); beams.push(m);
+  }
+}
+function venueMat(name) {
+  const L = c => new THREE.MeshLambertMaterial({ color: c }), Bm = c => new THREE.MeshBasicMaterial({ color: c });
+  if (name === 'grass') return L(0x6a5a44);
+  if (name === 'silver') return new THREE.MeshLambertMaterial({ color: 0xb4b7c0, emissive: 0x2b2c33 });
+  if (name === 'steel') return L(0x4a4b52);
+  if (name === 'white') return L(0xc9c7bd);
+  if (name === 'led') return Bm(0x1634c8);
+  if (name === 'pads' || name === 'stall') return Bm(0xffb468);
+  if (name === 'text' || name === 'phone') return Bm(0xe4ecff);
+  return L(0x101013);
+}
+
+// ---------------------------------------------------------------- build
+const VIEWS = [];
+fetch('scene.json').then(r => r.json()).then(sc => {
+  SC = sc; S = SC.stage; front = S.y - S.depth / 2; lights();
+  const N = 16, crowd = SC.crowd.map((c, i) => {
+    const near = 1 - Math.min(1, Math.max(0, (SC.crowd_cfg.y_front - c[1]) / 100)), k = 0.93 + Math.random() * 0.14;
+    return { x: c[0], y: 0, z: -c[1], w: 1.07 * k, h: 2.0 * k, face: (Math.random() - 0.5) * 0.7,
+             spr: (i * 7 + c[2] * 5 + (Math.random() * 3 | 0)) % N, energy: 0.10 + near * 0.32 * Math.random() + Math.random() * 0.08 };
+  });
+  sprites('crowd.png', N, crowd);
+  new THREE.GLTFLoader().load('venue.glb', g => {
+    const band = [], box = new THREE.Box3(); let keys = null;
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = o.name + '|' + (o.parent ? o.parent.name : '');
+      if (/performer/.test(nm)) { box.setFromObject(o); band.push({ x: (box.min.x + box.max.x) / 2, y: box.min.y, z: (box.min.z + box.max.z) / 2 }); o.visible = false; return; }
+      if (/^keys/.test(o.name)) keys = box.setFromObject(o).getCenter(new THREE.Vector3());
+      if (/^backdrop/.test(o.name)) {                      // the tour poster, tiled across the screen
+        const b = new THREE.Box3().setFromObject(o), H = (b.max.y - b.min.y) * 0.97, W = H * 399 / 501;
+        const n = Math.max(1, Math.floor((b.max.x - b.min.x) / W)), t = tl.load('poster.jpg'); t.encoding = THREE.sRGBEncoding;
+        for (let i = 0; i < n; i++) {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t }));
+          m.position.set((b.min.x + b.max.x) / 2 + (i - (n - 1) / 2) * W, (b.min.y + b.max.y) / 2, b.max.z + 0.06); scene.add(m);
+        }
+      }
+      o.material = venueMat(o.material.name);
+    });
+    scene.add(g.scene);
+    // several meshes per performer: merge to one spot each, then the one at the keyboard is the headliner
+    const spots = [];
+    band.forEach(b => { const s = spots.find(s => Math.hypot(s.x - b.x, s.z - b.z) < 0.7); if (s) s.y = Math.min(s.y, b.y); else spots.push(b); });
+    const ref = keys || fredAt;
+    spots.sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z));
+    const fr = spots.shift() || { x: 0, y: S.deck_h, z: -S.y };
+    fredAt.set(fr.x, fr.y, fr.z);
+    sprites('fred.png', 1, [{ x: fr.x, y: fr.y, z: fr.z, w: 1.2, h: 2.25, face: Math.PI, spr: 0, energy: 0.07 }]);
+    // the touring band, each at their instrument: [sprite, metres to his right, metres upstage]
+    const BAND = [[0, -5.5, 4.6], [1, -9.5, 1.2], [2, 5.5, 4.2], [3, -1.5, 6.2], [4, 9.5, 1.4], [5, -4.6, -0.6]];
+    sprites('band.png', 6, BAND.map(([spr, dx, up]) => ({ x: fr.x + dx, y: fr.y, z: fr.z - up, w: 1.87, h: 2.0, face: Math.PI, spr, energy: spr === 0 ? 0 : 0.035 })));
+    views(); requestAnimationFrame(frame);
+  });
 });
+function views() {
+  const by = id => SC.views.find(v => v.id === id).pos;
+  VIEWS.push({ name: "Artist's view", x: fredAt.x + 1.1, z: fredAt.z - 2.4, eye: fredAt.y + 1.75, yaw: Math.PI + 0.12, pitch: -0.1 });
+  [['rail', 'Front rail', 0.14], ['mid', 'Middle of the crowd', 0.06], ['riser', 'Side riser', 0.02], ['back', 'Back view', 0.03]].forEach(([id, name, pitch]) => {
+    const p = by(id); VIEWS.push({ name, x: p[0], z: -p[1], eye: Math.max(1.72, p[2]), yaw: id === 'riser' ? Math.atan2(p[0], 54 - p[1]) : 0, pitch }); });
+  const d = by('drone'); VIEWS.push({ name: 'Drone', x: d[0], z: -d[1] + 25, eye: d[2], yaw: 0, pitch: -0.52, drone: true });
+  VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = v.name; b.onclick = () => tp(i); $('bar').appendChild(b); });
+  { const b = document.createElement('button'); b.textContent = 'Film clips ↗'; b.onclick = () => location.href = 'clips.html'; $('bar').appendChild(b); }
+  tp(location.hash.startsWith('#auto=') ? +location.hash.slice(6) : 0);
+}
+
+// ---------------------------------------------------------------- moving around
+let yaw = 0, pitch = 0, eye = 1.72, drag = null, drone = false;
+const pos = new THREE.Vector3(), keysDown = {};
+function tp(i) {
+  const v = VIEWS[i]; pos.set(v.x, 0, v.z); eye = v.eye; yaw = v.yaw; pitch = v.pitch; drone = !!v.drone;
+  $('where').textContent = v.name; [...$('bar').children].forEach((b, k) => b.classList.toggle('on', k === i));
+}
+cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!drag) return; const k = 0.0032;
+  yaw += (e.clientX - drag[0]) * k; pitch += (e.clientY - drag[1]) * k; pitch = Math.max(-1.4, Math.min(1.4, pitch)); drag = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', () => drag = null);
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.fov = Math.max(28, Math.min(95, cam.fov + e.deltaY * 0.04)); cam.updateProjectionMatrix(); }, { passive: false });
+addEventListener('keydown', e => keysDown[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keysDown[e.key.toLowerCase()] = false);
+
+const clock = new THREE.Clock(); let lastW = 0, lastH = 0;
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (w !== lastW || h !== lastH) {           // drawn a little coarse on purpose: the old-console look
+    lastW = w; lastH = h; const k = Math.min(devicePixelRatio, 900 / h);
+    renderer.setPixelRatio(k); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  const beats = clock.elapsedTime / BEAT; uT.value = beats;
+  const hit = Math.exp(-(beats % 1) * 4.5); uHit.value = hit;
+  const f = (keysDown['w'] || keysDown['arrowup'] ? 1 : 0) - (keysDown['s'] || keysDown['arrowdown'] ? 1 : 0);
+  const r = (keysDown['d'] || keysDown['arrowright'] ? 1 : 0) - (keysDown['a'] || keysDown['arrowleft'] ? 1 : 0);
+  if (f || r) {
+    const sp = (keysDown['shift'] ? 12 : 4.5) * (drone ? 3 : 1) * dt, sy = Math.sin(yaw), cy = Math.cos(yaw);
+    pos.x += (-sy * f + cy * r) * sp; pos.z += (-cy * f - sy * r) * sp;
+    pos.x = Math.max(-90, Math.min(90, pos.x)); pos.z = Math.max(-S.y - 6, Math.min(95, pos.z));
+  }
+  if (drone && !drag && !f && !r) yaw += 0.02 * dt;                      // the drone drifts
+  cam.position.set(pos.x, eye + (eye < 2.5 ? 0.05 * hit : 0), pos.z);
+  cam.rotation.set(pitch, yaw, 0);
+  const step = Math.floor(beats / 8);
+  uWash.value.setHex(PAL[step % PAL.length]);
+  wash.forEach((l, i) => { l.color.setHex(PAL[(step + i) % PAL.length]); l.intensity = 1.0 + 2.2 * hit; });
+  deckGlow.intensity = 0.9 + 0.8 * hit;
+  podGlows.forEach((s, i) => s.material.opacity = 0.65 + 0.35 * Math.sin(beats * 0.5 + i));
+  beams.forEach((b, i) => {
+    const up = i % 2, ph = beats * 0.19 + i * 0.7;
+    b.rotation.x = up ? Math.PI + 0.75 + 0.3 * Math.sin(ph) : -0.95 + 0.28 * Math.sin(ph * 1.3);
+    b.rotation.z = ((i - 6.5) / 6.5) * (up ? 0.55 : 0.35) + 0.25 * Math.sin(ph * 0.8 + i);
+    b.material.uniforms.col.value.setHex(PAL[(step + i) % PAL.length]);
+    b.material.uniforms.amp.value = 0.55 + 0.9 * hit;
+  });
+  renderer.render(scene, cam);
+  requestAnimationFrame(frame);
+}
 
 </script>
 <script src="music.js"></script>
