@@ -18,9 +18,10 @@
   button.on { background: #F3EAD8; color: #0b0b0b; }
   #music { position: fixed; right: 18px; bottom: 18px; width: 300px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #pill { display: flex; gap: 6px; align-items: center; }
-  #now { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #now { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #frame { position: fixed; left: 0; top: 0; width: 320px; height: 180px; opacity: 0; pointer-events: none; z-index: -1; }
   #frame.spotify { position: static; width: 300px; height: 80px; opacity: 1; pointer-events: auto; border-radius: 12px; overflow: hidden; }
+  #frame.show { position: static; width: 300px; height: 169px; opacity: 1; pointer-events: auto; z-index: auto; border-radius: 12px; overflow: hidden; }
   #frame iframe { width: 100%; height: 100%; border: 0; display: block; }
   #sets { display: none; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
   #sets.open { display: flex; }
@@ -256,45 +257,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-// ---------------------------------------------------------------- music: his sets, streamed from the official players
-const SETS = [
-  { v: 'gfF8jzBVWvM', name: 'Alexandra Palace, London' },
-  { v: 'o_N5JQYHJXk', name: 'Green Room Set, Rome' },
-  { v: 'mDtud5fLgFQ', name: 'Mexico City mixtape' },
-  { v: '0sZF6YzhrRU', name: 'under the fabric' },
-  { v: 'GiXKukOtmeE', name: 'USB002: every show' },
-  { v: 'Ov4vLRZumzE', name: 'Delilah' },
-  { v: 'L-mnxV3fPAA', name: 'Marea' },
-  { v: '7AvL9FIp020', name: 'adore u' },
-];
-const SPOTIFY = 'https://open.spotify.com/embed/artist/4oLeXFyACqeem2VImYeBFe';
-let player, setIdx = 0, wantPlay = false, muted = false;
-SETS.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => play(i); $('sets').appendChild(b); });
-const sp = document.createElement('button'); sp.textContent = 'Spotify'; sp.onclick = spotify; $('sets').appendChild(sp);
-function mark(i) { [...$('sets').children].forEach((b, k) => b.classList.toggle('on', k === i)); }
-function play(i) {
-  setIdx = i; mark(i); $('now').textContent = '♪ ' + SETS[i].name; $('frame').className = ''; $('sets').classList.remove('open');
-  if (!$('yt')) { $('frame').innerHTML = '<div id="yt"></div>'; wantPlay = true; makePlayer(); return; }
-  if (player && player.loadVideoById) player.loadVideoById(SETS[i].v);
-}
-function spotify() {
-  mark(SETS.length); $('now').textContent = '♪ Spotify'; $('frame').className = 'spotify'; $('sets').classList.remove('open');
-  $('frame').innerHTML = `<iframe src="${SPOTIFY}" allow="autoplay; encrypted-media"></iframe>`; player = null;
-}
-function makePlayer() {
-  player = new YT.Player('yt', { videoId: SETS[setIdx].v, playerVars: { playsinline: 1, rel: 0 },
-    events: { onReady: () => { if (muted) player.mute(); if (wantPlay) player.playVideo(); },
-              onStateChange: e => { if (e.data === 0) play((setIdx + 1) % SETS.length); },
-              onError: () => play((setIdx + 1) % SETS.length) } });
-}
-window.onYouTubeIframeAPIReady = makePlayer;
-const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
-mark(0); $('now').textContent = '♪ ' + SETS[0].name;
-$('now').onclick = () => $('sets').classList.toggle('open');
-$('skip').onclick = () => play((setIdx + 1) % SETS.length);
-$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; if (player && player.mute) muted ? player.mute() : player.unMute(); };
-$('go').onclick = () => { $('gate').remove(); wantPlay = true; if (player && player.playVideo) player.playVideo(); };
-if (location.hash.startsWith('#auto')) $('gate').remove();
 </script>
+<script src="music.js"></script>
 </body>
 </html>
