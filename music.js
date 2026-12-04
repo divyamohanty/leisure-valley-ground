@@ -1,6 +1,7 @@
 // His sets, streamed from the official players. The video stays out of sight when the browser allows it.
 // If the browser won't start a player it can't see, the player shows itself so one press on play fixes it.
 const SETS = [
+  { v: 'lc6uJdDn9OU', name: 'OK OK' },
   { v: 'gfF8jzBVWvM', name: 'Alexandra Palace, London' },
   { v: 'o_N5JQYHJXk', name: 'Green Room Set, Rome' },
   { v: 'mDtud5fLgFQ', name: 'Mexico City mixtape' },
